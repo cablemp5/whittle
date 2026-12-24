@@ -26,7 +26,7 @@ Whittle is meant to be used with these three design skills. The designs take tur
 - [taste](https://github.com/Leonxlnx/taste-skill/tree/main/skills/taste-skill) by Leonxlnx
 - [impeccable](https://github.com/pbakaus/impeccable/tree/main/.claude/skills/impeccable) by pbakaus
 
-You do not have to install them first. When one is missing, Whittle offers to fetch it from its own repo.
+You do not have to install them first. When one is missing, Whittle offers to fetch it from the page linked here.
 
 [Hallmark](https://github.com/Nutlope/hallmark/tree/main/skills/hallmark) by Nutlope and Whittle's own plain style are also in the list, switched off. To choose your own mix or add another skill, turn off **Go for me** in the board's **Settings**.
 
