@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Whittle</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="t3.css">
+<link rel="stylesheet" href="page.css">
+<link rel="stylesheet" href="phone.css" id="phone" media="(max-width: 640px) or ((pointer: coarse) and ((max-device-width: 500px) or (max-device-height: 500px)))">
+<script src="page.js" defer></script>
+<body>
+<header id="head">
+  <h1 id="title"></h1>
+  <div id="rounds" class="seg" role="group" aria-label="Round"></div>
+  <span id="count" class="quiet"></span>
+  <span class="gap"></span>
+  <button id="to-setup" class="ghost icon" aria-label="Settings" title="Settings" data-icon="settings"></button>
+</header>
+<main id="grid"></main>
+<form id="composer" autocomplete="off">
+  <h2 class="phone">About the whole round</h2>
+  <textarea id="note" rows="1" aria-label="About the whole round" placeholder="Say something about the whole round"></textarea>
+  <label id="size-of" title="How many designs the next round has"><span class="quiet">Next round</span> <select id="many"></select></label>
+  <p class="fine phone" id="how"></p>
+  <div class="foot">
+    <span id="said" class="quiet"></span>
+    <button type="button" id="stop" title="Save this design and stop">Stop here</button>
+    <button type="submit" id="done"></button>
+    <button type="button" id="build" class="primary" title="Build this design in the real app">Build this</button>
+  </div>
+</form>
+
+<dialog id="view" aria-labelledby="v-title">
+  <div class="bar">
+    <button class="ghost icon phone" id="v-back" aria-label="Back to the design" data-icon="back"></button>
+    <h2 id="v-title" aria-live="polite"></h2>
+    <span id="v-at" class="quiet"></span>
+    <span class="gap"></span>
+    <button class="ghost" id="t-all" title="All designs (Escape)" data-icon="all"><span>All</span></button>
+    <button class="ghost" id="t-compare" aria-pressed="false" title="Compare (C)" data-icon="compare"><span>Compare</span></button>
+    <button class="ghost" id="t-more" aria-expanded="false" aria-controls="side" title="More (M)" data-icon="more"><span>More</span></button>
+  </div>
+  <div id="stage" tabindex="-1" autofocus></div>
+  <div id="ask" role="group" aria-live="polite" hidden></div>
+  <div id="acts">
+    <button id="v-hide" title="Hide (X)" data-icon="hide"><span>Hide</span></button>
+    <textarea id="v-note" rows="1" aria-label="Note on this design" placeholder="Add a note"></textarea>
+    <button id="v-keep" class="primary" title="Keep (K)" data-icon="keep"><span>Keep</span></button>
+    <button id="v-next" class="primary"></button>
+  </div>
+  <div id="picker" hidden></div>
+  <button id="shade" aria-label="Close" tabindex="-1"></button>
+  <aside id="side" aria-label="More"></aside>
+</dialog>
+
+<dialog id="sheet" aria-labelledby="s-title">
+  <div class="bar"><h2 id="s-title"></h2><span class="gap"></span><button class="ghost icon" id="s-close" aria-label="Close" title="Close (Escape)" data-icon="close"></button></div>
+  <div id="s-body"></div>
+</dialog>
+<div id="toast" role="status"></div>

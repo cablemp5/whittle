@@ -1,0 +1,52 @@
+# Whittle
+
+Several AIs design the same screen. You keep what you like, and each round gets smaller until one design is left. Then T3 Code builds it in your app.
+
+![A Whittle board with six designs for a music app. Two are kept, one is hidden, and a button makes the next three.](assets/board.png)
+
+Whittle is a skill for [T3 Code](https://github.com/pingdotgg/t3code). Every design is a working page with your real content, and you go through them on your computer or your phone.
+
+## Install
+
+You need T3 Code with at least one AI signed in, Node 22 or newer, and Chrome, Edge or Chromium.
+
+```
+git clone https://github.com/cablemp5/whittle "$HOME/.claude/skills/whittle"
+```
+
+For Codex and most other agents, use `$HOME/.agents/skills/whittle`. Then start a new thread.
+
+Whittle is tested on Windows. It is written for Mac and Linux too, but nobody has tried it there yet.
+
+## Use
+
+Type this in a T3 thread:
+
+```
+/whittle settings page
+```
+
+1. The first board asks which AIs should design.
+2. Press **Keep** or **Hide** on each design, and add a note when you want something changed.
+3. Press **Make 3 designs**. The next round builds on what you kept.
+4. Answer the last design's open questions. It changes as you pick.
+5. Press **Build this** to build it in your app, or **Stop here** to only save it.
+
+You can say more in the first message:
+
+| Add | To get |
+| --- | --- |
+| `light`, `regular` or `full` | Fewer or more designs |
+| `20 10 6 3 1` | Your own rounds |
+| `opus astra` | Only those AIs |
+| `follow the design system in src/ui` | Designs that keep to your rules |
+
+**Settings** on the board picks whether it opens in T3's browser or your own.
+
+## Privacy
+
+The designers get a copy of your screen, so it goes to the companies behind the AIs you choose. Your settings and saved taste stay in `~/.whittle` on your computer. The designs run without internet access.
+
+## License
+
+MIT. See [third-party notices](THIRD-PARTY.md).
