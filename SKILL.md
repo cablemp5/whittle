@@ -1,6 +1,6 @@
 ---
 name: whittle
-description: "Whittle: several AIs design one screen as working pages, the person picks on a board from a computer or phone, and each round gets smaller until one design is left to build. Use for /whittle, whittle, a design board, or design options for a screen. Also when a task adds a whole new screen or redesigns one: run the auto command first, and start only when it prints on. Needs T3 Code."
+description: "Whittle: several models design one screen as working pages, the person picks on a board from a computer or phone, and each round gets smaller until one design is left to build. Use for /whittle, whittle, a design board, or design options for a screen. Also when a task adds a whole new screen or redesigns one: run the auto command first, and start only when it prints on. Needs T3 Code."
 ---
 
 # Whittle
@@ -11,9 +11,9 @@ Every command is `node "<this folder>/whittle.mjs" <command>`. Without a command
 
 ## Start a board
 
-1. **Save the AIs.** Call `orchestrator_capabilities` once per thread. Write every model that can design to a JSON file, and run `ais <file>`. `name` is the family without its number, such as Opus. `options` is that provider's own effort setting at high. When it prints a missing design skill, offer to fetch it with the printed command, and wait for a yes before you run it.
+1. **Save the models.** Call `orchestrator_capabilities` once per thread. Write every model that can design to a JSON file, and run `models <file>`. `name` is the family without its number, such as Opus. `options` is that provider's own effort setting at high. When it prints a missing design skill, offer to fetch it with the printed command, and wait for a yes before you run it.
 2. **Read the project first.** Look at the spec, the plan, the existing screens and what the person already said. Then ask in one dialog only what is still open: what people mainly come to this screen for, what has to stay, computer or phone, how far to go. Two to four questions, each with a recommended answer. Skip the dialog when the project answers them all.
-3. **Pick the job and run `new "<screen>" [words]`.** Pass the person's own words for size, AIs and design skills. Pass nothing they did not say: the job sets a size that fits. Tell them the lineup in one line.
+3. **Pick the job and run `new "<screen>" [words]`.** Pass the person's own words for size, models and design skills. Pass nothing they did not say: the job sets a size that fits. Tell them the lineup in one line.
 
 | The person wants | `--job` | Usual rounds |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ Done when a throwaway design in `r1/01`, with a `design.json`, prints every item
 4. Save each child's thread id: `sent r1 <designer> <thread id>`. Later rounds go back to the same designers, who still know their work.
 5. Run `show` and do what it prints, unless this board was opened before. It opens the board in T3's browser or the person's own, whichever they chose. Then reply with the board's address as a link and one line on what to do there. Designs appear while they are being made. On a phone the link opens with **Open on this device**. End your turn. T3 wakes you when a designer finishes.
 
-An AI that is out of usage or fails to start: `give <round> <designer> <another AI>`, send the printed line, and tell the person.
+A model that is out of usage or fails to start: `give <round> <designer> <another model>`, send the printed line, and tell the person.
 
 ## When a round is finished
 
@@ -86,7 +86,7 @@ After every round, and whenever the person says something about a look, save one
 - They changed their mind: save the opposite under the same number. The newest one wins.
 - Save only what they said, kept or hid on purpose. A design they hid without a word teaches nothing.
 
-What they just said wins, then the design system, then their taste, then a design skill. `score` shows which AIs and design skills they pick. After every third board, tell them in two lines.
+What they just said wins, then the design system, then their taste, then a design skill. `score` shows which models and design skills they pick. After every third board, tell them in two lines.
 
 ## Design systems
 

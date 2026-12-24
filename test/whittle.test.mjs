@@ -1,5 +1,5 @@
 // node --test. Runs the whole thing against a small fake app: the commands, the checks, the server's locks, and the page by mouse and by touch.
-// Needs Chrome, Edge or Chromium. Nothing here talks to T3 or an AI.
+// Needs Chrome, Edge or Chromium. Nothing here talks to T3 or a model.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
@@ -15,7 +15,7 @@ import * as F from './fixture.mjs'
 let t, b, info, chrome
 const read = (...p) => JSON.parse(readFileSync(join(b.dir, ...p), 'utf8')), IDS = ['01', '02', '03', '04', '05', '06']
 before(async () => {
-  t = F.make(); t.must(t.project, 'ais', join(t.base, 'ais.json'))
+  t = F.make(); t.must(t.project, 'models', join(t.base, 'ais.json'))
   b = F.board(t); info = read('.server.json'); chrome = await browser.launch()
 }, { timeout: 180e3 })
 after(async () => { if (chrome) await browser.quit(chrome); if (b) t.whittle(b.dir, 'stop'); rmSync(t.base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }) })

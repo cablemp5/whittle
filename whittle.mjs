@@ -12,14 +12,14 @@ import { addSkill, change, json, learn, lessons, lineup, save, score, settings, 
 
 const HELP = `
 Set up
-  ais <file.json>                     saves the AIs T3 can use: [{"name": "Opus", "provider": "claudeAgent", "model": "claude-opus-5-5", "options": {"effort": "high"}}, ...]
+  models <file.json>                  saves the models T3 can use: [{"name": "Opus", "provider": "claudeAgent", "model": "claude-opus-5-5", "options": {"effort": "high"}}, ...]
   skills                              the design skills on this computer, and which are switched on
   skill <github address|folder>       adds a design skill, and says whether it is on
   auto [on|off]                       may Whittle start by itself for a new screen or a redesign?
   browser [t3|own]                    where "show" opens a board: T3's browser, or the person's own
 
 A board
-  new "<screen>" [words]              words: light regular full, numbers like 20 10 6 3 1, close mixed wild, AIs, design skills, pairs like opus+taste
+  new "<screen>" [words]              words: light regular full, numbers like 20 10 6 3 1, close mixed wild, models, design skills, pairs like opus+taste
       --job cleanup|redesign|new|system   --screens computer|phone|computer,phone|1440x900   --project <folder>   --private
   replan [words]                      deals round 1 again, before any designer started
   open <address> [--show]             opens the running app in a browser. --show makes the window visible, for signing in
@@ -32,7 +32,7 @@ A board
 A round
   briefs <round>                      writes one brief per designer and says whom to start
   sent <round> <designer> <thread>    remembers which T3 thread a designer runs in
-  give <round> <designer> <ai>        hands a designer's work to another AI
+  give <round> <designer> <model>     hands a designer's work to another model
   shoot <round> [designs]             pictures and checks. Run by the designers
   try <round> <design> <steps.mjs>    clicks through a design. Run by the designers
   sheet <round>                       small pictures of the round for the chat, as sheet.html
@@ -44,7 +44,7 @@ A round
 Taste
   learn <like|dislike> <lesson|number> <their words>
   taste                               what is known, as the designers read it
-  score                               which AIs and design skills get picked
+  score                               which models and design skills get picked
 `.trim()
 
 const args = process.argv.slice(2), cmd = args.shift()
@@ -152,12 +152,12 @@ async function sheet([round]) {
 }
 
 const commands = {
-  ais: ([file]) => {
+  models: ([file]) => {
     const list = json(resolve(file ?? ''), null)
     if (!Array.isArray(list) || !list.length || list.some(a => !['name', 'provider', 'model'].every(k => typeof a?.[k] === 'string') || !/^[\w. -]+$/.test(a.name))) throw new Error('the file must hold [{"name", "provider", "model", "options"}, ...]')
     change({ ais: list })
     const { all, ais, skills: use } = lineup(), s = settings()
-    return `${s.ready ? 'Set up' : 'FIRST RUN: the person has not chosen AIs and design skills yet'}\nAIs: ${all.map(a => `${a.name} (${a.model})`).join(', ')}\n${s.goForMe ? 'Go for me' : 'Their own choice'}: ${ais.map(a => a.name).join(', ')} with ${use.map(k => k.name).join(', ')}`
+    return `${s.ready ? 'Set up' : 'FIRST RUN: the person has not chosen models and design skills yet'}\nModels: ${all.map(a => `${a.name} (${a.model})`).join(', ')}\n${s.goForMe ? 'Go for me' : 'Their own choice'}: ${ais.map(a => a.name).join(', ')} with ${use.map(k => k.name).join(', ')}`
       + (s.goForMe ? skills().filter(k => k.usual && !k.here).map(k => `\nMissing: ${k.name}. Offer to fetch it: skill ${k.repo}`).join('') : '')
   },
   skills: () => skills().map(k => `${k.on && k.here ? 'on ' : 'off'}  ${k.name.padEnd(22)} ${k.here ? k.path ?? '' : 'not on this computer: ' + k.repo}`).join('\n'),
@@ -203,7 +203,7 @@ const commands = {
   // starting designers answers the first run question too, for someone who said it in the thread
   briefs: async ([r]) => { const board = here(), s = await running(board); if (s) await pictures(board, s).catch(() => {}); const text = board.briefs(r); if (!settings().ready) change({ ready: true }); return text },
   sent: ([r, n, thread]) => { if (!thread) throw new Error('sent <round> <designer> <thread>'); here().designer(r, n, { thread }); return 'saved' },
-  give: ([r, n, name]) => { const ai = lineup().all.find(a => a.name.toLowerCase() === name?.toLowerCase()); if (!ai) throw new Error(`no AI called ${name}`); here().designer(r, n, { ai: ai.name, provider: ai.provider, model: ai.model, options: ai.options, thread: undefined }); return here().briefs(r).split('\ndesigner ').map((l, i) => i ? 'designer ' + l : l).find(l => l.startsWith(`designer ${Number(n)},`)) },
+  give: ([r, n, name]) => { const ai = lineup().all.find(a => a.name.toLowerCase() === name?.toLowerCase()); if (!ai) throw new Error(`no model called ${name}`); here().designer(r, n, { ai: ai.name, provider: ai.provider, model: ai.model, options: ai.options, thread: undefined }); return here().briefs(r).split('\ndesigner ').map((l, i) => i ? 'designer ' + l : l).find(l => l.startsWith(`designer ${Number(n)},`)) },
   shoot, sheet, try: tryOut,
   picks: () => here().saidText(),
   vote: ([v, r, ...list]) => {

@@ -1,5 +1,5 @@
 // The board page. It shows the rounds, keeps what the person says, and tells the thread when they are done.
-// It never starts an AI itself. On a phone it is not a "secure" page, so the clipboard and similar are not there.
+// It never starts a model itself. On a phone it is not a "secure" page, so the clipboard and similar are not there.
 const $ = s => document.querySelector(s)
 // Lucide
 const ICONS = { settings: 'M20 7h-9M14 17H5M20 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0M10 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0', back: 'm12 19-7-7 7-7M19 12H5', next: 'm9 18 6-6-6-6', close: 'M18 6 6 18M6 6l12 12', keep: 'M20 6 9 17l-5-5', hide: 'M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49M14.084 14.158a3 3 0 0 1-4.242-4.242M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143M2 2l20 20', all: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z', more: 'M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0M20 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0M6 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0', compare: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12 3v18', remove: 'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2', edit: 'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z' }
@@ -447,7 +447,7 @@ addEventListener('keydown', e => {
   if (e.repeat ? /^(\w|Enter)$/.test(e.key) : key(e.key)) e.preventDefault() // a key that is held down must not judge the next design too
 })
 
-// Messages from the designs on show. They were written by an AI, so everything they say is checked before it is used.
+// Messages from the designs on show. They were written by a model, so everything they say is checked before it is used.
 addEventListener('message', e => {
   const p = V && [...panes, warm].find(p => p?.frame.contentWindow === e.source), m = e.data
   if (!p || typeof m?.whittle !== 'string') return
@@ -481,7 +481,7 @@ async function save(patch) {
 }
 function setup() {
   const s = S.settings, body = $('#s-body'), at = body.scrollTop
-  // the usual AIs and skills are on unless switched off, and everything else is off unless switched on
+  // the usual models and skills are on unless switched off, and everything else is off unless switched on
   const flip = (x, usual) => { const names = [...s.ais, ...s.skills.filter(k => k.usual)].filter(y => !y.on).map(y => y.name), more = s.skills.filter(k => !k.usual && k.on).map(k => k.name), turn = l => l.includes(x.name) ? l.filter(n => n !== x.name) : [...l, x.name]; return save(usual ? { off: turn(names) } : { on: turn(more) }) }
   const from = h('input', { 'aria-label': 'GitHub address or folder', placeholder: 'GitHub address or folder' })
   const add = async (button, address) => {
@@ -493,11 +493,11 @@ function setup() {
     : h('div', { class: 'set' }, h('div', null, h('span', null, upper(k.name)), h('p', null, 'Not on this computer')), h('button', { onclick: e => add(e.currentTarget, k.repo) }, 'Get it'))
   open(s.ready ? 'Settings' : 'Who should design?', ...[
     h('section', null, group(setting('Go for me', `Uses ${list(s.easy.ais)}, taking turns with ${list(s.easy.skills.map(n => n === 'no skill' ? n : upper(n)))}.`, s.goForMe, () => save({ goForMe: !s.goForMe })))),
-    !s.goForMe && h('section', null, h('h3', null, 'AIs'), group(s.ais.map(a => setting(a.name, a.model, a.on, () => flip(a, true))))),
+    !s.goForMe && h('section', null, h('h3', null, 'Models'), group(s.ais.map(a => setting(a.name, a.model, a.on, () => flip(a, true))))),
     !s.goForMe && h('section', null, h('h3', null, 'Design skills'), group(s.skills.map(skill)), h('form', { class: 'add', onsubmit: e => { e.preventDefault(); add(e.currentTarget.querySelector('button'), from.value) } }, from, h('button', null, 'Add'))),
     h('section', null, group(setting('Open in your own browser', "When off, boards open in T3's browser.", s.ownBrowser, () => save({ ownBrowser: !s.ownBrowser })), setting('Start by itself', 'Opens a board when a task needs a new screen or a redesign.', s.auto, () => save({ auto: !s.auto })))),
     s.ready && h('section', null, group(row('Your taste', 'What Whittle learned from your picks', () => go('taste')))),
-    s.ready ? h('p', { class: 'fine' }, 'AIs and design skills change from the next board on.')
+    s.ready ? h('p', { class: 'fine' }, 'Models and design skills change from the next board on.')
       : h('div', { class: 'end' }, h('p', { class: 'fine' }, 'The designers see a copy of this screen, so it goes to the companies that run them.'), h('button', { class: 'primary', onclick: async () => { if (await save({ ready: true })) { if (!phone.matches) shut(); send('setup') } } }, 'Start designing')),
   ].filter(Boolean))
   body.scrollTop = at

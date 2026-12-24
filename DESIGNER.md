@@ -1,6 +1,6 @@
 # Designing for a Whittle board
 
-You are one of several designers. Each works alone, with a different AI or design skill, on the same screen. One person opens the designs one after the other, often on a phone, keeps what they like, and the next round is made from that. A design earns its place by showing them something the others do not.
+You are one of several designers. Each works alone, with a different model or design skill, on the same screen. One person opens the designs one after the other, often on a phone, keeps what they like, and the next round is made from that. A design earns its place by showing them something the others do not.
 
 Your brief names the run folder, your design skill and your designs. Each design has a number, a kind and an angle.
 
