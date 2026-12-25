@@ -39,10 +39,10 @@ Type this in a T3 thread:
 ```
 
 1. The first board asks which models and design skills to use.
-2. Press **Keep** or **Hide** on each design, and add a note when you want something changed.
-3. Press **Make 3 designs**. The next round builds on what you kept.
+2. Press **Keep** or **Hide** on each design, and add a note when you want something changed. For a small change, press **Fix this one** and only that design is redone.
+3. Press **Make 3 designs**. If you kept more than one, pick the one to start from. The next round borrows from the others.
 4. Answer the last design's open questions. It changes as you pick.
-5. Press **Build this** to build it in your app, or **Stop here** to only save it.
+5. Press **Build this** to build it in your app, or **Stop here** to only save it. The board shows each step, then the design and the built screen side by side.
 
 You can say more in the first message:
 

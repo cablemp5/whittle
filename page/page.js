@@ -57,6 +57,10 @@ function take(text) {
   if (old && old.dir !== S.dir) { S = null; pending.clear(); sessionStorage.removeItem('whittle'); return location.reload() } // another board took this address
   if (!pending.size && (S.picks.rev ?? 0) >= (P.rev ?? 0)) P = S.picks
   if (!old) { R = latest(); size ??= phone.matches ? Math.max(0, S.sizes.findIndex(s => s.touch)) : 0; return route() }
+  const ready = x => x.rounds.at(-1).designs.every(d => d.state === 'ready'), fixed = S.rounds.flatMap(r => r.designs.filter(d => d.fix === 'done' && old.rounds.find(x => x.id === r.id)?.designs.find(x => x.id === d.id)?.fix === 'now'))
+  if (S.work?.done && !old.work?.done) toast('It is built')
+  else if (fixed.length) toast(`${title(fixed[0])} is changed`)
+  else if (S.rounds.length === old.rounds.length && ready(S) && !ready(old)) toast(`Round ${latest().slice(1)} is ready`)
   if (S.rounds.length > old.rounds.length) { if (R === old.rounds.at(-1).id) where() === R ? turn(latest()) : fresh = true; toast(`Round ${latest().slice(1)} started`) }
   draw()
 }
@@ -96,7 +100,7 @@ async function send(kind, more = {}) {
   if (!pending.size) try {
     const r = await post('send', { kind, round: R, ...more })
     clearTimeout(slow); $('#toast').classList.remove('on')
-    if (r.ok) { toast({ done: 'Sent. The next round shows up here.', build: 'Sent. The thread builds it now.', stop: 'Sent. The thread saves this design.', setup: 'Sent. The designers start now.' }[kind]); await poll(); if (phone.matches) load(R, true); else if (V) toAll() }
+    if (r.ok) { toast({ done: 'Sent. The next round shows up here.', build: 'Sent. The thread builds it now.', stop: 'Sent. The thread saves this design.', fix: 'Sent. The thread changes this design now.', setup: 'Sent. The designers start now.' }[kind]); await poll(); if (kind === 'fix') {} else if (phone.matches) load(R, true); else if (V) toAll() }
     else if (r.status === 502) byHand(await r.json())
     else throw new Error(r.status)
   } catch { toast('Not sent. Try again.') }
@@ -190,7 +194,8 @@ const suffix = () => size ? '-' + S.sizes[size].name.toLowerCase() : ''
 const frame = (src, name, s) => h('iframe', { src, title: name, sandbox: 'allow-scripts allow-forms', style: `width:${s.w}px;height:${s.h}px` })
 const address = (r, d, items) => `${S.files}${r}/${d.id}/index.html?v=${Math.round(d.made)}${items ? '&items=' + items : ''}${d.knobs.map(k => '&var=' + k.var).join('')}`
 const maker = d => { const l = LOGOS[S.settings.ais.find(a => a.name === d.ai)?.provider]; return d.ai ? [l ? svg(l[1], l[0], d.ai) : h('span', null, d.ai), h('span', null, upper(d.skill))] : [] }
-const facts = d => { const p = said(), v = p.vote?.[d.id], parts = p.parts?.filter(x => x.id === d.id).length; return [d.made && d.state === 'draft' && 'Draft', v && (v === 'yes' ? 'Kept' : 'Hidden'), parts && plural(parts, 'part'), p.notes?.[d.id]?.trim() && 'Note', p.words?.[d.id]?.length && 'New words', Object.keys(p.knobs?.[d.id] ?? {}).length && 'Adjusted'].filter(Boolean) }
+const isBase = id => said().base === id && said().vote?.[id] === 'yes' && Object.values(said().vote).filter(v => v === 'yes').length > 1
+const facts = d => { const p = said(), v = p.vote?.[d.id], parts = p.parts?.filter(x => x.id === d.id).length, missed = d.wants?.filter(w => w.met === false).length; return [d.fix === 'now' ? 'Being fixed' : d.made && d.state === 'draft' && (d.problems ? `Fixing ${plural(d.problems, 'thing')}` : 'First draft'), missed && `Misses ${plural(missed, 'note')}`, v && (v === 'yes' ? isBase(d.id) ? 'Base' : 'Kept' : 'Hidden'), parts && plural(parts, 'part'), p.notes?.[d.id]?.trim() && 'Note', p.words?.[d.id]?.length && 'New words', Object.keys(p.knobs?.[d.id] ?? {}).length && 'Adjusted'].filter(Boolean) }
 
 function card(d) {
   const key = R + d.id
@@ -198,18 +203,51 @@ function card(d) {
     const pic = h('div', { class: 'pic' }), name = h('b'), by = h('span', { class: 'by' }), c = { el: h('button', { onclick: () => go(`${R}/${d.id}`) }, pic, h('div', { class: 'about' }, name, by)), pic, name, by }
     cards.set(key, c); scaled.observe(pic)
   }
-  const c = cards.get(key), v = said().vote?.[d.id], s = S.sizes[size], look = `${size}${!d.made ? '' : d.shot ? 'shot' + d.shot : 'live' + d.made}`
+  const c = cards.get(key), v = said().vote?.[d.id], s = S.sizes[size], look = `${size}${!d.made ? d.angle ?? '' : d.shot ? 'shot' + d.shot : 'live' + d.made}`
   c.el.className = `card ${v === 'yes' ? 'kept' : v === 'no' ? 'hid' : ''}`
   if (c.look !== look) {
     c.look = look; c.el.disabled = !d.made; c.pic.style.setProperty('--ratio', `${s.w} / ${s.h}`)
-    if (!d.made) c.pic.replaceChildren()
+    if (!d.made) c.pic.replaceChildren(h('div', { class: 'soon' }, h('span', { class: 'is now' }), h('p', null, d.angle || 'Being designed')))
     else if (d.shot) c.pic.replaceChildren(h('img', { src: `${S.files}${R}/${d.id}/shot${suffix()}.png?v=${Math.round(d.shot)}`, alt: '', loading: 'lazy' }))
     else { const f = frame(address(R, d), '', s); f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); f.style.scale = c.pic.clientWidth / s.w; c.pic.replaceChildren(f) }
   }
   c.name.textContent = `${num(d)}  ${title(d)}`
   const more = facts(d), by = [d.maker, ...more].join()
-  if (c.said !== by) { c.said = by; c.by.replaceChildren(...more.map(t => h('span', { class: t === 'Kept' ? 'yes' : '' }, t)), ...maker(d)) }
+  if (c.said !== by) { c.said = by; c.by.replaceChildren(...more.map(t => h('span', { class: t === 'Kept' || t === 'Base' ? 'yes' : '' }, t)), ...maker(d)) }
   return c.el
+}
+
+// What is happening right now, on top of the designs. It says only what the files show: a board that went quiet says so.
+const ago = at => { const m = Math.floor((Date.now() - at) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${plural(Math.floor(m / 60), 'hour')} ago` }, QUIET = 15 * 6e4
+function progress() {
+  if (!('work' in S)) return null // a server from before this page
+  const r = round(), all = r.designs, w = S.work, sent = S.sent[R], n = Number(R.slice(1)), step = (name, is = '') => ({ name, is })
+  if (w?.round === R) return { name: w.done ? 'Built' : w.steps[0].is === 'now' ? 'Waiting for the thread' : 'Building it', at: Date.parse(w.done || w.at), verb: w.done ? 'Finished' : 'Started', say: !w.done && w.touched && Date.now() - w.touched > 2 * QUIET ? `Nothing new for ${ago(w.touched).replace(' ago', '')}. Ask the thread where it stands.` : w.say || (w.steps[0].is === 'now' ? 'It has your message and starts as soon as it is free.' : ''), steps: w.steps, build: w }
+  const next = S.rounds.find(x => x.from === R && !(Date.parse(x.at) < Date.parse(sent?.at)))
+  if (sent?.kind === 'done' && !next) return { name: 'Waiting for the thread', at: Date.parse(sent.at), verb: 'Sent', say: Date.now() - Date.parse(sent.at) > 5 * 6e4 ? 'It has not started yet. Open the thread in T3 to see why.' : `It reads what you said, then plans ${sent.count ? plural(sent.count, 'design') : 'the next round'}.`, steps: [step('Read what you said', 'now'), step('Plan the next round'), step('Design')] }
+  if (R !== latest() || !r.at) return null
+  const ready = all.filter(d => d.state === 'ready').length, asks = all[0].wants?.length, at = Date.parse(r.briefed ?? r.at), touched = Math.max(at, ...all.flatMap(d => [d.made, d.checked ?? 0])), quiet = Date.now() - touched > QUIET
+  if (ready === all.length && !r.checking || quiet && all.every(d => d.made)) return null
+  const making = ready < all.length, names = [step(r.from ? 'Read what you said' : 'Look at the screen', 'done'), step(`Plan ${plural(all.length, 'design')}`, r.briefed ? 'done' : 'now'), step(making && r.briefed ? `Design, ${ready} of ${all.length} ready` : 'Design', !r.briefed ? '' : making ? 'now' : 'done'), ...asks ? [step('Check your notes', !making && r.briefed ? 'now' : '')] : []]
+  return { name: !r.briefed ? `Planning round ${n}` : making ? `Making round ${n}` : 'Checking them against your notes', at, verb: 'Started', say: quiet ? `Nothing new for ${ago(touched).replace(' ago', '')}. Ask the thread whether a designer stopped.` : r.briefed && making ? all.some(d => d.made) ? 'Open any design that has a picture. It gets better while you look.' : 'The first drafts usually show up within a few minutes.' : '', steps: names, bar: r.briefed ? all.map(d => d.state === 'ready' ? 'done' : d.made ? 'now' : '') : null }
+}
+const panel = h('section', { id: 'work', 'aria-label': 'Progress', hidden: true })
+function showProgress() {
+  const p = progress(), w = p?.build, key = p ? JSON.stringify([p.name, p.say, p.steps, p.bar, w, size]) : ''
+  panel.hidden = !p
+  if (!p) { panel.dataset.key = ''; return null }
+  if (panel.dataset.key !== key) {
+    panel.dataset.key = key; panel.className = w ? 'build' : ''
+    const s = S.sizes[size], at = w && `${S.files}final/${w.id}/`, pic = (word, src, alt) => h('button', { type: 'button', class: 'card', 'aria-label': alt, onclick: () => go(`${w.round}/${w.id}`) }, h('div', { class: 'pic', style: `--ratio: ${s.w} / ${s.h}` }, h('img', { src, alt: '' })), h('span', { class: 'by' }, word))
+    const d = w && design(w.id), design_ = w && (w.shot ? `${at}shot${suffix()}.png?v=${Math.round(w.shot)}` : d?.shot && `${S.files}${w.round}/${w.id}/shot${suffix()}.png?v=${Math.round(d.shot)}`)
+    panel.replaceChildren(...[
+      design_ && h('div', { class: 'pics' }, pic('Design', design_, 'Open the design'), !!w.built && pic('Built', `${at}built${suffix()}.png?v=${Math.round(w.built)}`, 'The built screen. Opens the design')),
+      h('div', { class: 'what' }, h('div', { class: 'line' }, h('h2', null, p.name), h('span', { class: 'quiet when' })), p.bar && h('div', { class: 'meter', 'aria-hidden': 'true' }, p.bar.map(is => h('i', { class: is }))),
+        h('ol', null, p.steps.map(x => h('li', { class: x.is, 'aria-current': x.is === 'now' && 'step' }, h('span', { class: 'is ' + x.is }, x.is === 'done' && svg(ICONS.keep, null, 'Done')), h('span', null, x.name)))), p.say && h('p', { class: 'fine' }, p.say)),
+    ].filter(Boolean))
+  }
+  panel.querySelector('.when').textContent = `${p.verb} ${ago(p.at)}`
+  return p
 }
 
 const group = (...kids) => h('div', { class: 'group' }, ...kids) // one card on a phone, nothing on a computer
@@ -231,8 +269,9 @@ function draw() {
   choose($('#rounds'), S.rounds.map(r => [r.id, S.rounds.length > 4 && small ? r.id.slice(1) : `Round ${r.id.slice(1)}`]), R, r => { turn(r); draw() })
   $('#count').textContent = [small && `Round ${R.slice(1)}`, ready < all.length ? `${ready} of ${all.length} ready` : small && plural(all.length, 'design')].filter(Boolean).join(', ')
   grid.className = `${s.w < s.h ? 'tall' : ''} ${one ? 'one' : all.length < 4 ? 'few' : ''}`
+  const doing = showProgress(), building = doing?.build
   if (!small || screen() === 'board') {
-    const want = all.map(card)
+    const want = [panel, ...building && one ? [] : all.map(card)] // the panel shows the one design itself
     // moving a live design in the page would load it again, so this only happens when the list changed
     if (want.length !== grid.children.length || want.some((e, i) => e !== grid.children[i])) grid.replaceChildren(...want)
   }
@@ -241,8 +280,8 @@ function draw() {
   const p = said(), sent = S.sent[R], old = R !== latest(), same = !!sent && sent.rev === (P.rev ?? 0) && !pending.size, some = all.some(d => d.made)
   const votes = v => all.filter(d => p.vote?.[d.id] === v).length, open = made().filter(d => !p.vote?.[d.id]).length
   fill($('#note'), p.note)
-  $('#said').textContent = same && !old ? { done: 'Sent. The next round shows up here.', build: 'Sent. The thread is building it.', stop: 'Sent. The thread saved it.' }[sent.kind]
-    : old ? `Goes on from round ${R.slice(1)}` : !some ? 'Designs show up here' : one ? '' : [votes('yes') && `${votes('yes')} kept`, votes('no') && `${votes('no')} hidden`, open && `${open} left to look at`].filter(Boolean).join(', ')
+  $('#said').textContent = same && !old ? { done: 'Sent. The next round shows up here.', build: S.work?.done ? 'Built' : 'Sent. The thread is building it.', stop: 'Sent. The thread saved it.' }[sent.kind]
+    : old ? round(latest()).from === R && round(latest()).designs.some(d => d.state !== 'ready') ? `Round ${latest().slice(1)} is already being made` : `Goes on from round ${R.slice(1)}` : !some ? 'Designs show up here' : one ? '' : [votes('yes') && `${votes('yes')} kept`, votes('no') && `${votes('no')} hidden`, open && `${open} left to look at`].filter(Boolean).join(', ')
   const many = $('#many')
   if (many.dataset.key !== `${R}${S.next}`) { many.dataset.key = `${R}${S.next}`; many.replaceChildren(...[...new Set([S.next, 1, 2, 3, 4, 6, 8, 10, 12, 16, 20])].sort((a, b) => a - b).map(n => h('option', { value: String(n) }, plural(n, 'design')))); many.value = kept.many?.[0] === many.dataset.key ? kept.many[1] : String(one ? 1 : S.next) }
   $('#size-of').hidden = one; $('#stop').hidden = $('#build').hidden = !one
@@ -255,7 +294,17 @@ function draw() {
 $('#many').onchange = draw
 $('#note').oninput = e => { const t = e.target.value; change('note', p => { p.note = t }) }
 $('#note').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !$('#done').disabled) $('#composer').requestSubmit() }
-$('#composer').onsubmit = e => { e.preventDefault(); send('done', { count: Number($('#many').value) }) }
+$('#composer').onsubmit = e => { e.preventDefault(); const yes = made().filter(d => said().vote?.[d.id] === 'yes'); yes.length > 1 ? base(yes) : make() }
+const make = () => send('done', { count: Number($('#many').value) })
+// Keeping three designs says nothing about which one leads, and a round made from all three at once pleases nobody.
+function base(yes) {
+  const r = R, pick = id => { $('#sheet').close(); seat(); if (busy || R !== r) return; change('base', p => { p.base = id }); make() }, s = S.sizes[size]
+  open('Which one is the base?', h('p', { class: 'quiet' }, 'The next designs start from it, and borrow from the others you kept.'),
+    h('div', { class: 'bases' }, yes.map(d => h('button', { type: 'button', class: `card ${said().base === d.id ? 'kept' : ''}`, onclick: () => pick(d.id) }, h('div', { class: 'pic', style: `--ratio: ${s.w} / ${s.h}` }, d.shot ? h('img', { src: `${S.files}${R}/${d.id}/shot${suffix()}.png?v=${Math.round(d.shot)}`, alt: '' }) : null), h('div', { class: 'about' }, h('b', null, `${num(d)}  ${title(d)}`))))),
+    h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => pick('') }, 'No base, mix them')))
+  const all = document.querySelectorAll('#s-body button'); for (const e of all) e.disabled = true
+  setTimeout(() => { for (const e of all) e.disabled = false }, 500) // a double tap on the button before must not answer
+}
 $('#stop').onclick = () => send('stop', { id: designs()[0].id }); $('#build').onclick = () => send('build', { id: designs()[0].id })
 
 // --- one design ----------------------------------------------------------------------------------------------------------
@@ -287,8 +336,16 @@ function view() {
   $('#view').classList.toggle('more', !!V.more); $('#t-more').setAttribute('aria-expanded', !!V.more)
   // another design's words must never stay in the field, also not while it is being typed in
   const note = $('#v-note'); if (note.dataset.id !== R + d.id) { note.dataset.id = R + d.id; note.value = said().notes?.[d.id] ?? '' } else fill(note, said().notes?.[d.id])
-  stage(d, others); side(d); ask(d); picker()
+  stage(d, others); side(d); ask(d); picker(); fixing(d)
 }
+// A small change to this one design, without a round. The note says what, and the thread does it.
+function fixing(d) {
+  const now = said().notes?.[d.id]?.trim(), was = S.sent[`${R}/${d.id}`], same = !!was && was.note === now, box = $('#fix'), state = same ? d.fix : ''
+  box.hidden = !('work' in S) || !now || !!V.compare || S.work?.round === R
+  box.firstChild.textContent = state === 'now' ? 'The thread is changing it' : state === 'done' ? 'Changed. Is it right now?' : state === 'late' ? 'Not changed yet. Send it again?' : 'Only a small change?'
+  box.lastChild.hidden = state === 'now' || state === 'done'; box.lastChild.disabled = busy
+}
+$('#fix button').onclick = () => send('fix', { id: V.id })
 // what a person most likely wants next to this one: something else they kept, then its neighbor, then what they kept in the round before
 function partner(others) {
   const yes = r => Object.entries(P[r]?.vote ?? {}).filter(([, v]) => v === 'yes').map(([id]) => `${r}/${id}`), l = made(), i = l.findIndex(d => d.id === V.id), before = S.rounds[S.rounds.indexOf(round()) - 1]?.id
@@ -411,6 +468,7 @@ function side(d) {
       (d.knobs.length || S.items || S.sizes.length > 1 || V.small) && section('Adjust', d.knobs.map(slider), S.sizes.length > 1 && item('Screen size', sizes), S.items && item('Items', amount),
         V.small && setting(phone.matches ? 'Big enough to read' : 'Full size', 'Off shows all of it at once', zoom, () => { V.zoom = !zoom; draw() })),
       section('', row('Pick a part you like', 'And say what is good about it', tool('part')), row('Change the words', 'Write your own in the design', tool('words'))),
+      d.wants?.length && section('You asked for', d.wants.map(w => h('div', { class: 'want' }, h('span', { class: 'is ' + (w.met ? 'done' : w.met === false ? 'miss' : ''), role: 'img', 'aria-label': w.met ? 'Done' : w.met === false ? 'Missing' : 'Not checked yet' }, w.met ? icon('keep') : w.met === false && icon('close')), h('div', null, w.ask, w.why && h('p', { class: 'fine' }, w.why))))),
       parts.length && section('Parts you like', parts.map(part)),
       words.length && section('Changed words', words.map(w => h('div', { class: 'line' }, h('span', null, w.to, h('p', { class: 'fine' }, `Was: ${w.from}`)), drop('Put the old words back', () => reword(d.id, w.selector, w.from, w.from))))),
       section('About this design', h('div', { class: 'item' }, d.idea && h('p', null, d.idea), h('span', { class: 'by' }, maker(d)), d.from && h('p', { class: 'fine' }, d.from))),
@@ -534,5 +592,5 @@ function resume() {
 addEventListener('pageshow', e => { if (e.persisted) { inside = null; if (screen() === 'board') settle(); resume(); setTimeout(resume, 200) } }) // Chrome can hand over what the last page left a moment late
 resume()
 
-;(async function watch() { if (!document.hidden) await poll(); setTimeout(watch, 2000) })()
+;(async function watch() { if (!document.hidden) { await poll(); if (S) showProgress() } setTimeout(watch, 2000) })()
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll() })

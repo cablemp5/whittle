@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Whittle: many working designs of one screen, carved down to one. Run "new" from the project, and everything else from the folder it prints.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as browser from './lib/browser.mjs'
@@ -35,11 +35,16 @@ A round
   give <round> <designer> <model>     hands a designer's work to another model
   shoot <round> [designs]             pictures and checks. Run by the designers
   try <round> <design> <steps.mjs>    clicks through a design. Run by the designers
+  review <round>                      has a fresh model compare every design with what the person asked for
   sheet <round>                       small pictures of the round for the chat, as sheet.html
   picks                               everything the person said
-  vote <yes|no> <round> <designs|all> saves a pick typed in the thread
-  next [count] [--from <round>]       sets up the next round
+  vote <yes|no|base> <round> <designs|all>   saves a pick typed in the thread. base: the one the next round starts from
+  next [count] [--from <round>]       sets up the next round. Again before a design is there: sets up the same round anew
   finish <round> <design>             writes the chosen design with its sliders and words to final/
+
+The build
+  building --steps "a|b|c"            the steps you plan, shown on the board. Then: building 2 ["one sentence"], and building done
+  built <design> [pictures]           takes a picture of the open app at every size, and puts it beside the design
 
 Taste
   learn <like|dislike> <lesson|number> <their words>
@@ -52,7 +57,7 @@ const flag = name => { const i = args.indexOf('--' + name); return i < 0 ? undef
 const has = name => { const i = args.indexOf('--' + name); return i >= 0 && !!args.splice(i, 1) }
 const here = () => new Board(process.cwd())
 const live = async () => { const b = json('.browser.json'); if (!await browser.alive(b)) throw new Error('no app is open. Run: open <address>'); return b }
-const inApp = async fn => { const t = await browser.tab(await live(), { fresh: false, size: here().about.sizes[0] }); try { return await fn(t) } finally { await t.close() } }
+const inApp = async (fn, size = here().about.sizes[0]) => { const t = await browser.tab(await live(), { fresh: false, size }); try { return await fn(t) } finally { await t.close() } }
 const ids = list => list.flatMap(x => x.split(',')).filter(Boolean).map(x => x.padStart(2, '0'))
 
 // Pictures and checks for each design, in a browser of its own, so designers never get in each other's way.
@@ -151,6 +156,26 @@ async function sheet([round]) {
   } finally { await browser.quit(b) }
 }
 
+// The design and the real screen in one picture, so a difference cannot be missed.
+async function built([id, ...files]) {
+  const board = here(), { sizes } = board.about, s = await running(board), n = ids([id ?? ''])[0], dir = board.at('final', n ?? ''), name = (what, i) => `${what}${i ? '-' + sizes[i].name.toLowerCase() : ''}.png`, out = join(dir, 'compare.png')
+  if (!n || !existsSync(join(dir, 'shot.png'))) throw new Error('run finish and shoot final first')
+  if (!s) throw new Error('run serve first')
+  if (files.length && files.length !== sizes.length) throw new Error(`give one picture for each size: ${sizes.map(x => x.name).join(', ')}`)
+  for (const [i, size] of sizes.entries()) files.length ? copyFileSync(resolve(files[i]), join(dir, name('built', i))) : await inApp(async t => { await browser.sleep(600); await t.shot(join(dir, name('built', i))) }, size)
+  const b = await browser.launch()
+  try {
+    const t = await browser.tab(b, { size: { w: 1600, h: 600 } }), from = `http://127.0.0.1:${s.port}/f/${s.token}/final/${n}/`
+    const tall = await t.run(`(async () => {
+      document.body.style.cssText = 'margin:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px;background:#777;color:#fff;font:600 18px sans-serif'
+      await Promise.all(${JSON.stringify(sizes.flatMap((x, i) => [['Design', 'shot'], ['Built', 'built']].map(([word, f]) => [`${word}${sizes.length > 1 ? ', ' + x.name : ''}`, name(f, i)])))}.map(([word, f]) => { const box = document.createElement('div'), i = new Image(); i.src = ${JSON.stringify(from)} + f + '?' + Date.now(); i.style.cssText = 'display:block;max-width:100%;max-height:1000px;margin-top:6px'; box.append(word, i); document.body.append(box); return i.decode() }))
+      return document.documentElement.scrollHeight })()`)
+    await t.resize({ w: 1600, h: Math.min(tall, 4000) }); await t.shot(out)
+  } finally { await browser.quit(b) }
+  if (json(board.at('build.json'))?.steps) board.building(json(board.at('build.json')).steps.length + 1)
+  return `${slash(out)}\nOpen it. Fix every difference you cannot explain, then take it again.`
+}
+
 const commands = {
   models: ([file]) => {
     const list = json(resolve(file ?? ''), null)
@@ -174,7 +199,7 @@ const commands = {
     const board = here(), a = board.about, plan = board.plan
     if (board.rounds.length > 1 || plan.rounds.r1.designers.some(m => m.thread)) throw new Error('round 1 has already started')
     const said = read(words.length ? words : a.words ?? [], a.job)
-    save(board.at('rounds.json'), { sizes: said.sizes, rounds: { r1: first(said) } })
+    save(board.at('rounds.json'), { sizes: said.sizes, rounds: { r1: { at: new Date().toISOString(), ...first(said) } } })
     return board.show('r1')
   },
   open: async () => {
@@ -203,14 +228,17 @@ const commands = {
   // starting designers answers the first run question too, for someone who said it in the thread
   briefs: async ([r]) => { const board = here(), s = await running(board); if (s) await pictures(board, s).catch(() => {}); const text = board.briefs(r); if (!settings().ready) change({ ready: true }); return text },
   sent: ([r, n, thread]) => { if (!thread) throw new Error('sent <round> <designer> <thread>'); here().designer(r, n, { thread }); return 'saved' },
-  give: ([r, n, name]) => { const ai = lineup().all.find(a => a.name.toLowerCase() === name?.toLowerCase()); if (!ai) throw new Error(`no model called ${name}`); here().designer(r, n, { ai: ai.name, provider: ai.provider, model: ai.model, options: ai.options, thread: undefined }); return here().briefs(r).split('\ndesigner ').map((l, i) => i ? 'designer ' + l : l).find(l => l.startsWith(`designer ${Number(n)},`)) },
-  shoot, sheet, try: tryOut,
+  give: ([r, n, name]) => { const ai = lineup().all.find(a => a.name.toLowerCase() === name?.toLowerCase()); if (!ai) throw new Error(`no model called ${name}`); here().designer(r, n, { ai: ai.name, provider: ai.provider, model: ai.model, options: ai.options, thread: undefined }); return here().briefs(r, true).split('\ndesigner ').map((l, i) => i ? 'designer ' + l : l).find(l => l.startsWith(`designer ${Number(n)},`)) },
+  shoot, sheet, built, try: tryOut,
+  review: ([r]) => here().review(r),
+  building: () => { const steps = flag('steps'), [to, ...say] = args; return here().building(to, say.join(' '), steps) },
   picks: () => here().saidText(),
   vote: ([v, r, ...list]) => {
     const board = here(), all = board.designs(r).map(d => d.id), want = list[0] === 'all' ? all : ids(list), odd = want.filter(x => !all.includes(x))
-    if (!['yes', 'no'].includes(v) || !want.length || odd.length) throw new Error(`vote <yes|no> <round> <designs|all>${odd.length ? `. Not in ${r}: ${odd.join(' ')}` : ''}`)
+    if (!['yes', 'no', 'base'].includes(v) || !want.length || v === 'base' && want.length > 1 || odd.length) throw new Error(`vote <yes|no|base> <round> <designs|all>${odd.length ? `. Not in ${r}: ${odd.join(' ')}` : ''}`)
     const picks = board.picks; picks.rev = (picks.rev ?? 0) + 1
-    const p = picks[r] ??= {}; p.vote ??= {}; for (const id of want) p.vote[id] = v
+    const p = picks[r] ??= {}; p.vote ??= {}; for (const id of want) p.vote[id] = v === 'base' ? 'yes' : v
+    if (v === 'base') p.base = want[0]
     save(board.at('picks.json'), picks); board.remember()
     return board.said(r)
   },

@@ -81,6 +81,37 @@ iframe { border: 0; position: absolute; top: 0; left: 0; transform-origin: 0 0; 
 .foot button { order: 3 }
 #said { order: 1; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px }
 
+/* what is happening now */
+#work { grid-column: 1 / -1; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); padding: 16px 20px }
+#work .what { display: grid; gap: 12px; min-width: 0; align-content: start }
+#work h2 { font-size: 16px; line-height: 24px; font-weight: 600; white-space: normal }
+#work .when { font-size: 13px; white-space: nowrap }
+#work ol { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px }
+#work li { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground) }
+#work li.now { color: var(--foreground); font-weight: 500 }
+#work .pic { width: 100% }
+.meter { display: flex; gap: 4px }
+.meter i { flex: 1; height: 4px; border-radius: 2px; background: linear-gradient(var(--primary) 0 0) no-repeat left / 0 100% color-mix(in srgb, var(--muted-foreground) 25%, transparent); transition: background-size .4s }
+.meter .now { background-size: 40% 100% }
+.meter .done { background-size: 100% 100% }
+.is { width: 16px; height: 16px; flex: none; border-radius: 8px; border: 1.5px solid color-mix(in srgb, var(--muted-foreground) 45%, transparent); display: grid; place-items: center }
+.is svg { width: 10px; height: 10px; stroke-width: 3.5; opacity: 1 }
+.is.done { border-color: var(--primary); background: var(--primary); color: #fff }
+.is.miss { border-color: var(--error); color: var(--error-foreground) }
+.is.now { border-color: color-mix(in srgb, var(--primary) 30%, transparent); border-top-color: var(--primary); animation: turn 1s linear infinite }
+@keyframes turn { to { rotate: 1turn } }
+#work.build { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr); gap: 24px }
+#work.build ol { flex-direction: column; gap: 12px }
+.pics { display: flex; gap: 12px; min-width: 0 }
+.pics .card { flex: 1; max-width: 640px }
+.tall .pics .card { max-width: 240px }
+.soon { position: absolute; inset: 0; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; color: var(--muted-foreground); font-size: 13px; line-height: 18px; white-space: normal }
+.soon p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden }
+.bases { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 12px }
+.want { display: flex; gap: 10px; padding: 4px 0 }
+.want > div { min-width: 0; overflow-wrap: anywhere }
+.want .is { margin-top: 2px }
+
 /* one design */
 dialog { border: 0; padding: 0; color: inherit; max-width: none; max-height: none }
 #view { width: 100%; height: var(--tall, 100dvh); background: var(--background); overflow: hidden }
@@ -105,6 +136,9 @@ dialog { border: 0; padding: 0; color: inherit; max-width: none; max-height: non
 #v-hide, #v-keep { min-width: 98px }
 #v-keep[aria-pressed=true] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--foreground); box-shadow: none }
 #v-hide[aria-pressed=true] { background: var(--input) }
+#acts { flex-wrap: wrap }
+#fix { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; min-height: 32px; padding-left: 8px }
+#fix span { flex: 1 }
 #picker { align-items: center }
 #picker .quiet { flex: 1; padding-left: 8px }
 #ask { grid-area: ask; width: min(100% - 24px, 640px); margin: 0 auto 10px; display: grid; gap: 6px; justify-items: start }
@@ -145,6 +179,7 @@ dialog { border: 0; padding: 0; color: inherit; max-width: none; max-height: non
 #toast.on { opacity: 1; translate: none; visibility: visible }
 
 @media (max-width: 900px) {
+  #work.build { grid-template-columns: minmax(0, 1fr); gap: 16px }
   #view[open] { grid: "bar" auto "stage" minmax(0, 1fr) "ask" auto "acts" auto / minmax(0, 1fr) }
   #view:not(.more) #side { display: flex }
   #side { width: auto; position: fixed; inset: auto 0 var(--below, 0px); margin: auto; max-width: 640px; max-height: 75dvh; z-index: 2; padding-bottom: max(24px, env(safe-area-inset-bottom)); background: var(--popover); border: 1px solid var(--border); border-bottom: 0; border-radius: var(--radius-2xl) var(--radius-2xl) 0 0; translate: 0 100%; visibility: hidden; transition: translate .25s var(--ease-drawer), visibility .25s }
@@ -161,4 +196,4 @@ dialog { border: 0; padding: 0; color: inherit; max-width: none; max-height: non
   select, input, textarea { font-size: 16px } /* anything smaller makes iPhones zoom in */
   .switch { height: 18px }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }

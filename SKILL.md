@@ -36,42 +36,52 @@ Done when a throwaway design in `r1/01`, with a `design.json`, prints every item
 ## Send the designers
 
 1. Run `taste`, and read it.
-2. Write `r1/angles.json`: one angle per design, two or three sentences each. An angle says what leads the screen or how a person acts on it. Color, spacing and card size alone are not angles. Swap any two that would give the same picture. Lean a few toward what this person keeps. "wild" ones ignore it.
+2. Write `r1/angles.json`: one angle per design, two or three sentences each. An angle says what leads the screen or how a person acts on it. Color, spacing and card size alone are not angles. Name the one thing that leads and what is folded away, because a crowded first design is the most common complaint. Swap any two that would give the same picture. Lean a few toward what this person keeps. "wild" ones ignore it.
    - What leads: one item large, what is active now, categories, recent, search, everything at once.
    - Shape: list with detail, wall, columns, shelves, piles that open, two sides, a map, one item per screen.
    - How it is used: switch on and off, drag, type, compare, page through.
 3. Run `briefs r1`. For each line that says "start", call `delegate_task` with the printed target and task, and `role: "design"`. For each that says "send to thread", call `t3_thread_send`. Send them all in one step.
 4. Save each child's thread id: `sent r1 <designer> <thread id>`. Later rounds go back to the same designers, who still know their work.
-5. Run `show` and do what it prints, unless this board was opened before. It opens the board in T3's browser or the person's own, whichever they chose. Then reply with the board's address as a link and one line on what to do there. Designs appear while they are being made. On a phone the link opens with **Open on this device**. End your turn. T3 wakes you when a designer finishes.
+5. Run `show` and do what it prints, unless this board was opened before. It opens the board in T3's browser or the person's own, whichever they chose. Then reply with the board's address as a link and one line on what to do there. The board shows what is happening and designs appear while they are being made. When the person writes from a phone, or you cannot tell, put the link first and say that it opens with **Open on this device**. Never open T3's browser for a phone: it arrives there as a blurry video. A board keeps its address, so an old link still works after `stop` and `serve`. End your turn. T3 wakes you when a designer finishes.
 
 A model that is out of usage or fails to start: `give <round> <designer> <another model>`, send the printed line, and tell the person.
 
 ## When a round is finished
 
 1. Open every `shot.png`, and `shot-0.png` and `shot-100.png` when the screen has items. Send a design back once when it is broken, half empty, or a near copy of another. Fix small faults yourself.
-2. In a round with one design, have a small, cheap model with fresh eyes compare it with `system.md` or, for the Whittle style, `whittle-style.md`. Fix what it finds. The check command measures colors, sizes and movement, and cannot judge wording or what leads the page.
-3. Run `sheet <round>` and show the printed file with `html_render`, so the round can be seen in the thread too.
-4. Reply with the address and the two or three you would start from and why. Link each one by adding `#r1/02` to the address, which opens round 1, design 02. The first time, add how it works: the link opens the first design, **Keep** or **Hide** brings the next, **All** and **Compare** show several, **More** has sliders, parts and words, and **Make 3 designs** starts the next round.
+2. Then, in a round made from notes, run `review <round>` and give the printed task to a small, cheap model with fresh eyes. It writes down for each design which of the person's requests it misses. Send each design that misses one back to its designer with that line, then review again. Do this before you show the round, and after every other change, because a changed design counts as not checked. After two tries, show it and say what is still missing.
+3. In a round with one design, have a small, cheap model with fresh eyes compare it with `system.md` or, for the Whittle style, `whittle-style.md`. Fix what it finds. The check command measures colors, sizes and movement, and cannot judge wording or what leads the page.
+4. Run `sheet <round>` and show the printed file with `html_render`, so the round can be seen in the thread too.
+5. Reply with the address and the two or three you would start from and why. Link each one by adding `#r1/02` to the address, which opens round 1, design 02. The first time, add how it works: the link opens the first design, **Keep** or **Hide** brings the next, **All** and **Compare** show several, **More** has sliders, parts and words, **Fix this one** next to a note has you change that design right away, and **Make 3 designs** starts the next round.
 
 End your turn. The page sends a message when the person presses a button. Ask nothing while a board is open. Picks typed in the thread count the same: save them with `vote`, and treat the rest as notes.
 
-When they write that something in a design is broken or should be a little different, do not wait for a round. Change it in that design's folder now, run `shoot`, and link the design. The open board shows it within seconds. A new round is for new ideas.
+## Fix one design
+
+The message comes from **Fix this one**, or the person writes that something in a design is broken or should be a little different. It never waits for a round, and a new round is for new ideas.
+
+1. Change it in that design's folder now, and only what they named. When its designer is still working on it, pass the message on with `t3_thread_send` instead.
+2. Run `shoot <round> <design>`. The open board then says that the design is changed.
+3. Look at the picture, and reply with one line and a link to the design.
 
 ## Next round
 
-The message holds everything they said and the exact command.
+The message holds everything they said and the exact command. The board says "Waiting for the thread" until you run it, so run it before you do anything slow.
 
-1. Save the lessons: see [Your taste](#your-taste).
-2. Cancel designers that are still working on the old round.
-3. Run the `next` command from the message. Write `angles.json` for the new round from their picks: each design is another combination of what they kept, or a clear step beyond it. Say which folders and parts it starts from. What they kept stays as it is, and an angle never reopens it. With one design left, the angle is the finished screen, plus the open questions it should build in as choices.
-4. Follow [Send the designers](#send-the-designers) from step 3, with the new round's name.
+1. Run the `next` command from the message. A message that arrives when you already set up this round counts: run its command too. It sets the same round up again with the number they pressed, as long as no design is there.
+2. Cancel designers that are still working on the old round, or on a round that was set up again.
+3. Save the lessons: see [Your taste](#your-taste).
+4. Write `angles.json` for the new round from their picks. When one design is the BASE, every angle starts from its folder, and says what it borrows from the others and what it changes. Without a base, each design is another combination of what they kept, or a clear step beyond it. Say which folders and parts it starts from. What they kept stays as it is, and an angle never reopens it. With one design left, the angle is the finished screen, plus the open questions it should build in as choices.
+5. Write `asks.json` when `next` asks for it: everything they asked for in their notes, one thing per line, in words that leave out nothing. "Redesign the entire card to fit better" stays the entire card. Leave out what is only a compliment.
+6. Follow [Send the designers](#send-the-designers) from step 3, with the new round's name. `briefs` stops when they pressed a button or wrote more in the meantime, and says what to do.
 
 ## Build this
 
 1. Save the lessons, then run the `finish` command from the message and `shoot final <design>`. The design is now in `final/`, with the sliders, choices and words they set.
-2. Read `final/<design>/design.md` and its page. Build it in the real app with the project's own components, tokens and steps for a change. The mockup's code is a picture to match. With the Whittle style, also follow "When you build it" in `whittle-style.md`.
-3. Open the real screen at each size the board has, next to `final/<design>/shot.png`. Fix every difference you cannot explain.
-4. Reply with what you built and anything that differs from the design. Run `stop`.
+2. Plan the build in 3 to 6 short steps a customer would understand, and run `building --steps "The list|The details|Saving"`. The board shows them. Run `building <number> "one sentence"` whenever you start the next step.
+3. Read `final/<design>/design.md` and its page. Build it in the real app with the project's own components, tokens and steps for a change. The mockup's code is a picture to match. With the Whittle style, also follow "When you build it" in `whittle-style.md`.
+4. Compare it with the pick. `open <address>`, get to the real screen with the same items as the design, and run `built <design>`. For an app that is not a web page, take the pictures yourself and pass them: `built <design> <picture for each size>`. Open the printed picture, which has both side by side, and go through layout, order, sizes, colors, words, and what opens on a click. Have a small, cheap model with fresh eyes list the differences too. Fix every one you cannot explain, and run `built` again.
+5. Run `building done "one sentence"`. Reply with what you built, the picture of both, and every difference that is left with its reason. Run `close`. Leave the board running, so they can see it there. It stops by itself after a day without use.
 
 ## Stop here
 
@@ -83,6 +93,7 @@ After every round, and whenever the person says something about a look, save one
 
 - The lesson is general enough for another screen. The second part is their own words, unchanged.
 - The same taste again: give the lesson's number from `taste` instead of new text. Repeats make it stronger.
+- One lesson for one thing. "A dense screen", "too many controls" and "feels cluttered" are the same lesson, so look for it in the list before you write a new one.
 - They changed their mind: save the opposite under the same number. The newest one wins.
 - Save only what they said, kept or hid on purpose. A design they hid without a word teaches nothing.
 
@@ -100,7 +111,7 @@ Done when the copied screen itself breaks none of the rules, or you can name why
 
 ## When something is off
 
-- The page says the board stopped: run `serve` again. The picks are safe.
+- The page says the board stopped, or a phone cannot reach it: run `serve` again. The address stays the same and the picks are safe.
 - They want boards in the other browser: `browser own` or `browser t3`, then `show`. The same switch is in the board's settings.
 - You are a different thread than the one that started the board: `stop`, then `serve`. The page then talks to you.
 - The person wants names hidden for a fair test: set `"blind": true` in `board.json`.

@@ -1,7 +1,8 @@
 // node --test. Runs the whole thing against a small fake app: the commands, the checks, the server's locks, and the page by mouse and by touch.
 // Needs Chrome, Edge or Chromium. Nothing here talks to T3 or a model.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { createServer, request } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -10,6 +11,7 @@ import { after, before, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import * as browser from '../lib/browser.mjs'
 import { edges } from '../lib/check.mjs'
+import { save } from '../lib/store.mjs'
 import * as F from './fixture.mjs'
 
 let t, b, info, chrome
@@ -94,6 +96,21 @@ test('a port that another program holds on ::1 is left alone', { timeout: 60e3 }
   const { port } = JSON.parse(readFileSync(join(dir, '.server.json'))); t.must(dir, 'stop'); other.close(); assert.notEqual(port, next); assert.ok(port > info.port)
 })
 
+test('a board keeps its address after a stop, and no other board takes it', { timeout: 180e3 }, () => {
+  const make = name => t.must(t.project, 'new', name, 'light').split('\n')[0], one = make('Stays'), url = t.must(one, 'serve'); t.must(one, 'stop')
+  const two = make('Comes later'), other = t.must(two, 'serve'); assert.notEqual(other, url)
+  assert.equal(t.must(one, 'serve'), url); for (const d of [one, two]) t.must(d, 'stop')
+  // browsers refuse to open 4190, so the board after ten others skips it
+  const file = join(t.base, 'home', 'ports.json'), others = Array.from({ length: 10 }, (_, i) => { const d = join(t.base, 'other' + i); mkdirSync(d); return [d, 4180 + i] })
+  writeFileSync(file, JSON.stringify(Object.fromEntries(others))); const last = make('Eleventh'); assert.doesNotMatch(t.must(last, 'serve'), /:4190/); t.must(last, 'stop'); rmSync(file)
+})
+
+test('saving waits while another program reads the file', async () => {
+  const file = join(t.base, 'held.json'); save(file, { old: 1 })
+  const reader = spawn(process.execPath, ['-e', `const fd = require('fs').openSync(process.argv[1]); console.log('open'); setTimeout(() => require('fs').closeSync(fd), 400)`, file], { stdio: ['ignore', 'pipe', 'inherit'] })
+  await once(reader.stdout, 'data'); save(file, { fresh: 1 }); assert.equal(readFileSync(file, 'utf8'), JSON.stringify({ fresh: 1 }, null, 1)); await once(reader, 'exit')
+})
+
 // T3 ends everything that belongs to an agent's session, so on Windows the page must belong to the system instead
 test('the page outlives the session that started it', { skip: process.platform !== 'win32' }, () => {
   const who = execFileSync('powershell', ['-NoProfile', '-Command', `$p = Get-CimInstance Win32_Process -Filter 'ProcessId=${info.pid}'; $c = Get-CimInstance Win32_Process -Filter "ProcessId=$($p.ParentProcessId)"; (Get-Process -Id $c.ParentProcessId).Name`], { encoding: 'utf8' })
@@ -168,7 +185,7 @@ for (const [where, size] of [['a computer', { w: 1280, h: 800 }], ['a phone', PH
   assert.equal(await votes(), '{"01":"yes","02":"no"}'); assert.match(await p.run(`document.querySelector('#said').textContent`), /^1 kept, 1 hidden, 2 left to look at$/)
   await p.saved(); await p.open(info.url); await p.on('board') // nothing left to judge, so the link shows all of them
   // pressing it again takes it back and stays
-  for (const [id, b] of [['01', '#v-keep'], ['02', '#v-hide']]) { await p.click(`.card:nth-child(${Number(id)})`); await p.on('live', `V.id === '${id}' && ${READY}`); await browser.sleep(600); await p.click(b); await browser.sleep(300); await p.on('live', `V.id === '${id}'`); await p.click('#t-all'); await p.on('board') }
+  for (const [id, b] of [['01', '#v-keep'], ['02', '#v-hide']]) { await p.click(`:nth-child(${Number(id)} of .card)`); await p.on('live', `V.id === '${id}' && ${READY}`); await browser.sleep(600); await p.click(b); await browser.sleep(300); await p.on('live', `V.id === '${id}'`); await p.click('#t-all'); await p.on('board') }
   assert.equal(await votes(), '{}')
   if (!size.touch) for (const [key, at] of [['k', '#stage'], ['Enter', '#v-keep']]) { // a key that is held down judges one design
     await p.click('.card'); await p.on('live', `V.id === '01' && ${READY}`); await browser.sleep(600); await p.run(`document.querySelector('${at}').focus()`)
@@ -299,10 +316,13 @@ test('rounds shrink, carry the picks along, and end in one design', { timeout: 3
   const w = await open({ w: 1280, h: 800 }, '?r1/01'); await w.on('live', READY)
   assert.match(t.must(b.dir, 'next', '--from', 'r1'), /Round 2: 3 designs/)
   await w.until(`document.querySelector('#toast.on')?.textContent === 'Round 2 started'`, 'the news'); await w.on('live', `V.id === '01'`); await w.press('Escape'); await w.on('board', `R === 'r2'`); await w.close()
-  writeFileSync(join(b.dir, 'r2', 'angles.json'), JSON.stringify({ '01': 'a', '02': 'b', '03': 'c' }))
+  // a press that comes in late sets the same round up again, and what every design has to do is asked for before anyone starts
+  assert.match(t.must(b.dir, 'next', '2', '--from', 'r1'), /^Round 2: 2 designs/); assert.match(t.must(b.dir, 'next', '3', '--from', 'r1'), /^Round 2: 3 designs[^]*asks\.json/); assert.deepEqual(Object.keys(read('rounds.json').rounds), ['r1', 'r2'])
+  writeFileSync(join(b.dir, 'r2', 'angles.json'), JSON.stringify({ '01': 'a', '02': 'b', '03': 'c' })); assert.match(t.whittle(b.dir, 'briefs', 'r2').err, /asks\.json is missing/); writeFileSync(join(b.dir, 'r2', 'asks.json'), '["Less empty space", "Calmer rows"]')
   assert.match(t.must(b.dir, 'briefs', 'r2'), /send to thread thread:abc/); assert.match(readFileSync(join(b.dir, 'r2', 'picks.md'), 'utf8'), /KEPT 01/)
-  assert.match(t.must(b.dir, 'next'), /Round 3: 1 designs/); t.put(b.dir, 'r3', '01', F.GOOD, { title: 'The one', ...F.BAD_QUESTION })
-  const wrong = t.whittle(b.dir, 'shoot', 'r3').out; for (const why of [/Rows: <html> must start with data-rows="roomy"/, /the board cannot show "Rows: Very round", "Bad key"\./, /Rows: they never said "too crammed"/]) assert.match(wrong, why)
+  assert.match(readFileSync(join(b.dir, 'r2', 'brief-1.md'), 'utf8'), /What they asked for[^]*- Calmer rows/); assert.match(t.must(b.dir, 'next', '--from', 'r1'), /^Round 2 is dealt again[^]*Round 2: 3 designs/)
+  assert.match(t.must(b.dir, 'next', '--from', 'r2'), /Round 3: 1 designs/); t.put(b.dir, 'r3', '01', F.GOOD, { title: 'The one', ...F.BAD_QUESTION })
+  const s = t.whittle(b.dir, 'shoot', 'r3'), wrong = s.out || s.err; for (const why of [/Rows: <html> must start with data-rows="roomy"/, /the board cannot show "Rows: Very round", "Bad key"\./, /Rows: they never said "too crammed"/]) assert.match(wrong, why)
   t.put(b.dir, 'r3', '01', F.DULL, { title: 'The one', ...F.QUESTION }); const dull = t.whittle(b.dir, 'shoot', 'r3').out; assert.match(dull, /Phone: choosing "Rows: Tight" changes nothing/); assert.doesNotMatch(dull, /Order|never said|cannot show/)
   t.put(b.dir, 'r3', '01', F.ASKS, { title: 'The one', ...F.QUESTION }); t.must(b.dir, 'shoot', 'r3')
   const p = await open(PHONE, ''), { look } = p, HIDE = `document.querySelectorAll('#ask, #acts').forEach(e => { e.style.visibility = 'hidden' })`
@@ -359,4 +379,33 @@ test('two skills from one GitHub repo both stay, and a wrong address breaks noth
   assert.ok(existsSync(one) && existsSync(two)); assert.match(readFileSync(one, 'utf8'), /hub one/)
   assert.match(t.whittle(b.dir, 'skill', page + 'nope').err, /nothing at/); assert.ok(existsSync(one))
   const root = t.must(b.dir, 'skill', 'https://github.com/o/r/blob/main/SKILL.md').match(/hub root[^]*?scripts, (.+)/)[1]; assert.ok(existsSync(join(root, '..', 'skills', 'two', 'SKILL.md')))
+})
+
+// a board of its own, driven as the thread drives it, so every state is seen on the page
+test('the board says what is happening, from the first draft to the built screen', { timeout: 600e3 }, async () => {
+  const dir = t.must(t.project, 'new', 'Progress', '3', '1').split('\n')[0], put = (r, id, title) => t.put(dir, r, id, F.GOOD, { title }), url = t.must(dir, 'serve'), said = () => p.run(`document.querySelector('#work').hidden ? '' : document.querySelector('#work').innerText.replace(/\\s+/g, ' ')`), tell = text => t.told().at(-1).text.includes(text)
+  const angles = (r, ...l) => writeFileSync(join(dir, r, 'angles.json'), JSON.stringify(Object.fromEntries(l.map((a, i) => ['0' + (i + 1), a])))), p = await browser.tab(chrome, { size: { w: 1280, h: 800 } }), on = (js, what) => p.until(`typeof S !== 'undefined' && S && (${js})`, what), shows = words => on(`document.querySelector('#work').checkVisibility() && document.querySelector('#work').innerText.includes(${JSON.stringify(words)})`, words)
+  writeFileSync(join(dir, 'kit', 'data.js'), `window.ITEMS = [{ id: 'a', name: 'Paper Lanterns' }]\n`)
+  await p.open(url + '#r1'); await shows('Planning round 1'); angles('r1', 'One big list', 'A wall', 'Two sides'); t.must(dir, 'briefs', 'r1'); await shows('0 of 3 ready')
+  assert.equal(await p.run(`document.querySelector('.card .soon').innerText.trim()`), 'One big list')
+  for (const id of ['01', '02', '03']) put('r1', id, 'Plan ' + id); await on(`document.querySelector('.card .by').textContent.includes('First draft')`, 'the draft'); t.whittle(dir, 'shoot', 'r1'); await on(`document.querySelector('#work').hidden`, 'the panel to go')
+  // a small change goes out at once, for that design only, and never twice
+  await p.run(`go('r1/02')`); await on('V', 'the design'); assert.equal(await p.run(`document.querySelector('#fix').hidden`), true); await p.run(`(document.querySelector('#v-note').value = 'Bigger title', document.querySelector('#v-note').dispatchEvent(new Event('input')), 1)`)
+  const before = t.told().length; await p.click('text=Fix this one'); await on(`S.sent['r1/02'] && !busy && design('02').fix === 'now'`, 'the message'); assert.ok(tell('fix design 02 "Plan 02"') && tell('Bigger title') && tell('Fix one design')); assert.equal(t.told().length, before + 1); assert.equal(await p.run(`document.querySelector('#fix button').hidden`), true)
+  assert.equal(await p.run(`post('send', { kind: 'fix', round: 'r1', id: '02' }).then(r => r.status)`), 200); assert.equal(await p.run(`post('send', { kind: 'fix', round: 'r1', id: '03' }).then(r => r.status)`), 400); assert.equal(t.told().length, before + 1)
+  await browser.sleep(50); put('r1', '02', 'Plan 02'); t.whittle(dir, 'shoot', 'r1', '02'); await on(`design('02').fix === 'done' && document.querySelector('#fix').innerText.startsWith('Changed')`, 'the change')
+  // with two kept the board asks which one is the base
+  await p.run(`(vote('01', 'yes'), vote('02', 'yes'), go('r1'), 1)`); await on(`!V && !document.querySelector('#done').disabled`, 'the button'); await p.click('#done'); await p.until(`document.querySelector('.bases .card:enabled')`, 'the question'); await p.click('.bases .card:nth-child(2)'); await on('S.sent.r1 && !busy', 'the message'); await shows('Waiting for the thread')
+  assert.ok(tell('KEPT 02 "Plan 02"') && /KEPT 02[^\n]*This is the BASE/.test(t.told().at(-1).text) && /KEPT 01[^\n]*Borrow from it/.test(t.told().at(-1).text) && tell('Bigger title (already changed in the design)')); assert.equal(await p.run(`[...document.querySelectorAll('.card .yes')].map(e => e.textContent).join()`), 'Kept,Base')
+  // the round is checked against the notes, and a changed design has to be checked again
+  t.must(dir, 'next', '1', '--from', 'r1'); await shows('Planning round 2'); angles('r2', 'The finished one'); writeFileSync(join(dir, 'r2', 'asks.json'), '["Bigger title", "Fewer rows"]')
+  await p.run(`(turn('r1'), change('note', p => { p.note = 'And calmer' }), 1)`); await on(`!pending.size && !saving`, 'the note'); assert.match(t.must(dir, 'give', 'r2', '1', 'Neon'), /designer 1, Neon.*start/); assert.match(t.whittle(dir, 'briefs', 'r2').err, /they said more/); const asks = readFileSync(join(dir, 'r2', 'asks.json')); writeFileSync(join(dir, 'r2', 'asks.json'), '{"asks": []}'); assert.match(t.whittle(dir, 'briefs', 'r2').err, /has to be a list/); writeFileSync(join(dir, 'r2', 'asks.json'), asks); t.must(dir, 'briefs', 'r2')
+  put('r2', '01', 'The one'); t.whittle(dir, 'shoot', 'r2'); await p.run(`(turn('r2'), draw(), 1)`); assert.match(t.must(dir, 'review', 'r2'), /review\.md/); await shows('Checking them against your notes'); await browser.sleep(50); writeFileSync(join(dir, 'r2', 'met.json'), '{"01": [true, "Still nine rows"]}')
+  await on(`document.querySelector('.card:not(#work *) .by').textContent.includes('Misses 1 note')`, 'the miss'); await p.run(`(go('r2/01'), more(true), 1)`); await on(`document.querySelectorAll('.want').length === 2 && document.querySelector('.want:nth-child(2)').innerText.includes('Still nine rows')`, 'the list')
+  // the build
+  await p.run(`(more(false), go('r2'), 1)`); await on(`!V && !document.querySelector('#build').disabled`, 'the button'); await p.click('#build'); await on('S.sent.r2 && !busy', 'the message'); await shows('Waiting for the thread')
+  t.must(dir, 'finish', 'r2', '01'); t.whittle(dir, 'shoot', 'final', '01'); await shows('Building it'); assert.doesNotMatch(await said(), /^Design 0/); assert.match(t.must(dir, 'building', '--steps', 'The list|Saving'), /now   1 The list/); t.must(dir, 'building', '2', 'The', 'list', 'works'); await shows('The list works'); await on(`document.querySelector('#work li.now')?.innerText.trim() === 'Saving'`, 'the second step')
+  t.must(dir, 'built', '01', join(dir, 'final', '01', 'shot.png')); await on(`document.querySelectorAll('#work .pics img').length === 2`, 'both pictures'); assert.ok(existsSync(join(dir, 'final', '01', 'compare.png'))); await on(`document.querySelector('#work li.now')?.innerText.trim() === 'Compare it with the design'`, 'the comparing step')
+  t.must(dir, 'building', 'done', 'It is in the app'); await shows('It is in the app'); assert.match(await said(), /Finished just now/); assert.equal(await p.run(`document.querySelectorAll('#work li.done').length`), 4)
+  assert.deepEqual(p.problems.filter(x => !/api\/send$/.test(x)), []); await p.close(); t.must(dir, 'stop')
 })

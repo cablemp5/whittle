@@ -71,7 +71,11 @@ The page runs locked in. There is no internet, no `localStorage`, no cookies, no
 
 ## In a later round
 
-`picks.md` in the round's folder says what the person kept, hid, wrote, moved and reworded. Open every design and part it names, and start from their code. Then make a design that is better than both: a different combination or a clear step further, never a copy with new spacing. Follow every note. Leave out what they hid.
+`picks.md` in the round's folder says what the person kept, hid, wrote, moved and reworded. Open every design and part it names, and start from their code. Leave out what they hid.
+
+When one design is marked BASE, copy its page and change that. It gives the layout, and the other designs they kept only give the parts that were good. Without a base, make a design that is better than each one they kept: a different combination or a clear step further, never a copy with new spacing.
+
+"What they asked for" in your brief lists what every design has to do. Do all of it, at the size they meant: "redesign the whole card" is not answered by changing the part that opens. Before you finish, look at your picture and go through the list line by line. A fresh model does the same after you.
 
 What they kept is settled. A slider they set, an answer they chose, words they changed and everything they liked without a note come along unchanged. Change what they named and what your angle asks for, and nothing else, so they never have to check again what was already right.
 
@@ -95,6 +99,7 @@ A choice is one open question with two to five answers that are all built in. Th
 
 ## Rules for every design
 
+- Start simple. One thing leads the screen, and the first look shows only what most people need most often. Everything else stays reachable one click away: in a menu, a details view, or a row that opens. A row or card at rest shows its name, one or two facts and one action. "Too much going on" is what people say most about first designs, and nobody asks for more on the screen.
 - The angle shows in the structure, so nobody could mistake the design for the current screen with new spacing ("close" is the exception). Two of your own designs never share a layout.
 - Use the real content from `data.js`: every item, its real picture, its real name. Never invent items, numbers or features, and never use placeholder boxes where a picture exists.
 - It holds up with nothing and with a lot. The board reloads your page with 0, 1 and 100 items. Every list, group, count and first selection comes from the array in `data.js` when the page loads. Never look an item up by a name you typed in, and never assume there is a first one. With 0 items, one plain line says what belongs here, with the button that adds one. With 100, the main action is still in reach.
