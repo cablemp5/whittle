@@ -39,10 +39,18 @@ Type this in a T3 thread:
 ```
 
 1. The first board asks which models and design skills to use.
-2. Press **Keep** or **Hide** on each design, and add a note when you want something changed. For a small change, press **Fix this one** and only that design is redone.
-3. Press **Make 3 designs**. If you kept more than one, pick the one to start from. The next round borrows from the others.
+2. Press **Keep** or **Hide** on each design, and add a note when you want something changed. For a small change, press **Fix this one**, and only that design is changed.
+3. Press **Make 3 designs**. If you kept more than one, pick the base. The next designs start from it and borrow from the others.
 4. Answer the last design's open questions. It changes as you pick.
-5. Press **Build this** to build it in your app, or **Stop here** to only save it. The board shows each step, then the design and the built screen side by side.
+5. Press **Build this** to build it in your app, or **Stop here** to only save it.
+
+The board shows what is happening, both while designs are made and while your pick is built.
+
+![A Whittle board while round 2 is made. One of three designs is ready, one is a first draft, and one is waiting.](assets/progress.png)
+
+- When a round comes from your notes, another model checks each design against them. **More** on a design lists what you asked for and what it misses.
+- When your pick is built, the board shows the design and the real screen side by side.
+- To use a phone, open the board's link from the thread on it. A board keeps its address, so the link still works after a restart.
 
 You can say more in the first message:
 
