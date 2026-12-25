@@ -243,6 +243,10 @@ test('on a phone a finger reaches everything, also inside T3 for iPhone', { time
     // and at the end of the page nothing sits under the bar, or under the edge
     if (screen !== 'live') assert.ok(await c.run(`(scrollTo(0, 1e6), ${all}.filter(e => !e.closest('.foot')).at(-1).getBoundingClientRect().bottom <= ${screen === 'more' ? 'innerHeight' : "document.querySelector('.foot').getBoundingClientRect().top"})`), `the end of ${at} is out of reach`)
   }
+  // an iPhone's keyboard covers the page and moves it up: the design and the note stay in the part that is left
+  await c.open(info.url + '?r1/01'); await c.on('live', READY); await c.run(`(Object.defineProperty(window, 'visualViewport', { configurable: true, value: { scale: 1, height: 380, pageTop: 290 } }), document.querySelector('#v-note').focus(), measure())`)
+  assert.deepEqual(await c.run(`(() => { const [v, n] = ['#view', '#v-note'].map(q => document.querySelector(q).getBoundingClientRect()); return [v.top, v.bottom, n.top > 290 && n.bottom < 670] })()`), [290, 670, true])
+  await c.run(`(Object.defineProperty(window, 'visualViewport', { value: { scale: 1, height: innerHeight, pageTop: 0 } }), measure())`); assert.equal(await c.run(`document.querySelector('#view').getBoundingClientRect().top`), 0)
   // a tablet stays a tablet while its keyboard is open, and a sideways phone stays a phone
   await c.open(info.url + '?r1')
   for (const [w, h, screen, is] of [[960, 280, 600, false], [932, 430, 430, true]]) { await c.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, screenWidth: w, screenHeight: screen, deviceScaleFactor: 1, mobile: true }); await browser.sleep(300); await c.until(`document.readyState === 'complete' && S`, 'the board'); assert.equal(await c.run('phone.matches'), is, `${w} by ${h}`); assert.equal(await c.run(`document.querySelector('#composer h2').checkVisibility()`), is) }

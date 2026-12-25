@@ -97,7 +97,7 @@ header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items:
 
 /* one design: a bar, the design, and what to say about it. It fills the window and never scrolls */
 body.live { height: var(--tall, 100dvh); min-height: 0; padding: 0; overflow: hidden }
-.live #view { display: grid; grid: "bar" auto "stage" minmax(0, 1fr) "ask" auto "acts" auto / minmax(0, 1fr); height: var(--tall, 100dvh); overflow: hidden }
+.live #view { display: grid; grid: "bar" auto "stage" minmax(0, 1fr) "ask" auto "acts" auto / minmax(0, 1fr); height: var(--tall, 100dvh); translate: 0 var(--top, 0px); overflow: hidden }
 .live :is(#side, #v-back), #shade { display: none }
 .bar, #view > .bar { padding: 0 0 14px; border: 0; gap: 12px }
 .bar > .icon, #to-setup { border: 1px solid var(--glass-line); background: var(--soft) }

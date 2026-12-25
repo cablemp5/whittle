@@ -172,11 +172,13 @@ $('#s-close').onclick = shut; $('#to-setup').onclick = () => go('setup')
 
 // T3's iPhone app moves the page down by the height of its own bar and does not tell the page, so 100dvh is taller than what
 // is on screen and the bottom of it is out of sight. The window's inner height is right there.
+// The iPhone's keyboard covers the page and moves it up, so one design takes the height that is left and follows it down.
 function measure() {
-  const root = document.documentElement, below = root.clientHeight - innerHeight
-  if (visualViewport?.scale > 1.01 || measure.last === innerHeight + '/' + below) return // zoomed in with two fingers, or nothing changed
-  measure.last = innerHeight + '/' + below
-  for (const [k, v] of [['--tall', innerHeight], ['--below', below]]) if (below > 0) root.style.setProperty(k, v + 'px'); else root.style.removeProperty(k)
+  const root = document.documentElement, eye = visualViewport, below = root.clientHeight - innerHeight
+  const tall = Math.floor(Math.min(innerHeight, eye?.height ?? innerHeight)), top = document.body.className === 'live' ? Math.round(eye?.pageTop ?? 0) : 0, now = [tall, below, top].join('/')
+  if (eye?.scale > 1.01 || measure.last === now) return // zoomed in with two fingers, or nothing changed
+  measure.last = now
+  for (const [k, v, on] of [['--tall', tall, tall < root.clientHeight], ['--below', below, below > 0], ['--top', top, top > 0]]) if (on) root.style.setProperty(k, v + 'px'); else root.style.removeProperty(k)
 }
 for (const on of ['resize', 'scroll', 'touchmove', 'touchend', 'pageshow']) addEventListener(on, measure, { passive: true })
 for (const on of ['resize', 'scroll']) visualViewport?.addEventListener(on, measure)
