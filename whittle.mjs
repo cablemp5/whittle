@@ -8,7 +8,7 @@ import { capture } from './lib/capture.mjs'
 import * as check from './lib/check.mjs'
 import { Board, asked, first, read, start } from './lib/rounds.mjs'
 import { openOwn, running, serve, server, show, stop } from './lib/server.mjs'
-import { addSkill, change, json, learn, lessons, lineup, save, score, settings, skills, slash, tasteText } from './lib/store.mjs'
+import { addSkill, change, json, learn, lessons, lineup, save, score, settings, skills, slash, soft, tasteText } from './lib/store.mjs'
 
 const HELP = `
 Set up
@@ -34,6 +34,7 @@ A round
   sent <round> <designer> <thread>    remembers which T3 thread a designer runs in
   give <round> <designer> <model>     hands a designer's work to another model
   shoot <round> [designs]             pictures and checks. Run by the designers
+      --fixed                         tells the board that the change they asked for is in the design
   try <round> <design> <steps.mjs>    clicks through a design. Run by the designers
   review <round>                      has a fresh model compare every design with what the person asked for
   sheet <round>                       small pictures of the round for the chat, as sheet.html
@@ -61,9 +62,11 @@ const inApp = async (fn, size = here().about.sizes[0]) => { const t = await brow
 const ids = list => list.flatMap(x => x.split(',')).filter(Boolean).map(x => x.padStart(2, '0'))
 
 // Pictures and checks for each design, in a browser of its own, so designers never get in each other's way.
-async function shoot([round, ...some]) {
+// fixed: the change someone asked for with "Fix this one" is in. Only the one who made it knows, and only a clean design counts.
+async function shoot([round, ...some], fixed) {
   const board = here(), s = await running(board), { sizes, items } = board.about, want = ids(some)
   if (!s) throw new Error('run serve first')
+  if (fixed && !want.length) throw new Error('shoot <round> <design> --fixed')
   const base = `http://127.0.0.1:${s.port}/f/${s.token}`, final = round === 'final'
   const list = final ? want.map(id => ({ id, title: 'final', idea: '-', skill: '' })) : board.designs(round).filter(d => d.made && (!want.length || want.includes(d.id)))
   if (!list.length) throw new Error(`no finished designs ${want.join(' ')} in ${round}`)
@@ -101,7 +104,8 @@ async function shoot([round, ...some]) {
       if (d.asks) found.push(...asked(d.asks, board.saidText()))
       for (const f of ['title', 'idea']) if (!d[f]) found.push('design.json has no ' + f)
       const problems = [...new Set(found)]
-      save(join(dir, 'check.json'), { v: info.made, at: new Date().toISOString(), problems })
+      const at = new Date().toISOString(), file = join(dir, 'check.json')
+      save(file, { v: info.made, at, problems, fixed: fixed && !problems.length ? at : soft(file)?.fixed })
       if (problems.length) bad++
       console.log(`${d.id}  ${problems.length ? 'FIX\n' + problems.map(p => '      ' + p).join('\n') : 'ok   ' + d.title}${[...hints].map(x => '\n      look: ' + x).join('')}`)
     }
@@ -229,7 +233,7 @@ const commands = {
   briefs: async ([r]) => { const board = here(), s = await running(board); if (s) await pictures(board, s).catch(() => {}); const text = board.briefs(r); if (!settings().ready) change({ ready: true }); return text },
   sent: ([r, n, thread]) => { if (!thread) throw new Error('sent <round> <designer> <thread>'); here().designer(r, n, { thread }); return 'saved' },
   give: ([r, n, name]) => { const ai = lineup().all.find(a => a.name.toLowerCase() === name?.toLowerCase()); if (!ai) throw new Error(`no model called ${name}`); here().designer(r, n, { ai: ai.name, provider: ai.provider, model: ai.model, options: ai.options, thread: undefined }); return here().briefs(r, true).split('\ndesigner ').map((l, i) => i ? 'designer ' + l : l).find(l => l.startsWith(`designer ${Number(n)},`)) },
-  shoot, sheet, built, try: tryOut,
+  shoot: list => { const fixed = has('fixed'); return shoot(list, fixed) }, sheet, built, try: tryOut,
   review: ([r]) => here().review(r),
   building: () => { const steps = flag('steps'), [to, ...say] = args; return here().building(to, say.join(' '), steps) },
   picks: () => here().saidText(),

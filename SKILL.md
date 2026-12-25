@@ -60,8 +60,8 @@ End your turn. The page sends a message when the person presses a button. Ask no
 
 The message comes from **Fix this one**, or the person writes that something in a design is broken or should be a little different. It never waits for a round, and a new round is for new ideas.
 
-1. Change it in that design's folder now, and only what they named. When its designer is still working on it, pass the message on with `t3_thread_send` instead.
-2. Run `shoot <round> <design>`. The open board then says that the design is changed.
+1. Change it in that design's folder now, and only what they named. When its designer is still working on it, pass the message on with `t3_thread_send` instead, with the next step in it.
+2. Run `shoot <round> <design> --fixed`, and fix what it lists until the design is clean. Only then the open board says that the design is changed. Leave `--fixed` out while the change is not in yet.
 3. Look at the picture, and reply with one line and a link to the design.
 
 ## Next round

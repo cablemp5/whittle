@@ -102,6 +102,7 @@ header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items:
 #how { margin-top: 12px }
 .foot { z-index: 2; left: var(--side); right: var(--side); bottom: var(--foot); max-width: 560px; margin: 0 auto; display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 32px }
 .foot button { flex: 1 1 auto; height: 48px; padding: 0 10px; border-radius: 26px }
+body.board:has(#sheet[open]) .foot { display: none } /* it would cover the question's answers */
 #said { padding-left: 14px; font-size: 15px; line-height: 20px; white-space: normal; color: inherit }
 #said:empty { display: none }
 .foot:has(#stop:not([hidden])) { flex-wrap: wrap } .foot:has(#stop:not([hidden])) #said { flex: 1 0 100%; padding: 6px 14px 2px } .foot:has(#stop:not([hidden])) #done { flex: 1 1 auto; padding: 0 10px }
@@ -111,6 +112,7 @@ header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items:
 body.live { height: var(--tall, 100dvh); min-height: 0; padding: 0; overflow: hidden }
 .live #view { display: grid; grid: "bar" auto "stage" minmax(0, 1fr) "ask" auto "acts" auto / minmax(0, 1fr); height: var(--tall, 100dvh); translate: 0 var(--top, 0px); overflow: hidden }
 .live :is(#side, #v-back), #shade { display: none }
+.live #toast { position: absolute; inset: calc(var(--top, 0px) + var(--tall, 100dvh) - 150px) 0 auto } /* above the keyboard */
 .bar, #view > .bar { padding: 0 0 14px; border: 0; gap: 12px }
 .bar > .icon, #to-setup { border: 1px solid var(--glass-line); background: var(--soft) }
 .live #view > .bar { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-columns: 60px; align-content: center; gap: 0 2px; padding: 4px 6px 4px max(16px, env(safe-area-inset-left)) }
